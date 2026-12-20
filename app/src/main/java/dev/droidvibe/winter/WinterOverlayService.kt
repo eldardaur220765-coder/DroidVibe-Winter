@@ -194,7 +194,7 @@ private class WinterOverlayView(context: Context) : View(context) {
     private fun resetParticles() {
         particles.clear()
         if (width <= 0 || height <= 0) return
-        val count = (25 + settings.snowDensity * 1.65f).toInt().coerceIn(20, 200)
+        val count = (35 + settings.snowDensity * 2.0f).toInt().coerceIn(20, 200)
         val densityScale = resources.displayMetrics.density
         repeat(count) {
             particles += SnowParticle(
@@ -215,10 +215,10 @@ private class WinterOverlayView(context: Context) : View(context) {
         lastFrame = now
 
         if (now - lastSettingsRead > 700L) {
-            val oldCount = (25 + settings.snowDensity * 1.65f).toInt()
+            val oldCount = (35 + settings.snowDensity * 2.0f).toInt()
             val oldSize = settings.snowSize
             settings = WinterPrefs.load(context)
-            val newCount = (25 + settings.snowDensity * 1.65f).toInt()
+            val newCount = (35 + settings.snowDensity * 2.0f).toInt()
             if (oldCount != newCount || oldSize != settings.snowSize) resetParticles()
             lastSettingsRead = now
         }
