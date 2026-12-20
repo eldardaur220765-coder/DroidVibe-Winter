@@ -80,7 +80,7 @@ object WidgetRenderer {
         val s = WinterPrefs.load(context)
         ids.forEach { id ->
             val views = RemoteViews(context.packageName, R.layout.widget_winter)
-            views.setTextViewText(R.id.widget_snow_on, if (s.snowEnabled) "ON" else "OFF")
+            views.setTextViewText(R.id.widget_snow_toggle, if (s.snowEnabled) "ON" else "OFF")
             views.setTextViewText(R.id.widget_frost_toggle, if (s.frostEnabled) "ON" else "OFF")
             views.setTextViewText(R.id.widget_accumulation_toggle, if (s.accumulationEnabled) "ON" else "OFF")
             views.setOnClickPendingIntent(R.id.widget_snow_toggle, toggleIntent(context, "snow", 201))
