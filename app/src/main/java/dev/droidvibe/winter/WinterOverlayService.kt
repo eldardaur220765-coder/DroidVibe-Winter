@@ -154,7 +154,17 @@ private data class SnowParticle(
 )
 
 private class WinterOverlayView(context: Context) : View(context) {
-    private val snowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val snowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE
+        style = Paint.Style.FILL
+        isDither = true
+    }
+    private val snowCrossPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.rgb(232, 246, 255)
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        isDither = true
+    }
     private val frostPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
@@ -170,6 +180,10 @@ private class WinterOverlayView(context: Context) : View(context) {
 
     init {
         setLayerType(View.LAYER_TYPE_HARDWARE, null)
+        setBackgroundColor(Color.TRANSPARENT)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            setForceDarkAllowed(false)
+        }
         isClickable = false
         isFocusable = false
     }
@@ -221,7 +235,16 @@ private class WinterOverlayView(context: Context) : View(context) {
 
     private fun drawSnow(canvas: Canvas, dt: Float) {
         val alpha = (settings.snowOpacity * 2.55f).toInt().coerceIn(0, 255)
-        snowPaint.color = Color.argb(alpha, 231, 246, 255)
+        snowPaint.shader = null
+        snowPaint.colorFilter = null
+        snowPaint.color = Color.WHITE
+        snowPaint.alpha = alpha
+
+        snowCrossPaint.shader = null
+        snowCrossPaint.colorFilter = null
+        snowCrossPaint.color = Color.rgb(232, 246, 255)
+        snowCrossPaint.alpha = alpha
+
         val wind = (settings.wind - 50f) / 50f * 95f
         val speedFactor = 0.45f + settings.snowSpeed / 65f
 
@@ -239,11 +262,17 @@ private class WinterOverlayView(context: Context) : View(context) {
             if (flake.x > width + 12f) flake.x = -8f
             canvas.drawCircle(flake.x, flake.y, flake.radius, snowPaint)
             if (flake.radius > 2.5f) {
-                val oldWidth = snowPaint.strokeWidth
-                snowPaint.strokeWidth = 0.8f
-                canvas.drawLine(flake.x - flake.radius * 1.5f, flake.y, flake.x + flake.radius * 1.5f, flake.y, snowPaint)
-                canvas.drawLine(flake.x, flake.y - flake.radius * 1.5f, flake.x, flake.y + flake.radius * 1.5f, snowPaint)
-                snowPaint.strokeWidth = oldWidth
+                snowCrossPaint.strokeWidth = 0.8f
+                canvas.drawLine(
+                    flake.x - flake.radius * 1.5f, flake.y,
+                    flake.x + flake.radius * 1.5f, flake.y,
+                    snowCrossPaint
+                )
+                canvas.drawLine(
+                    flake.x, flake.y - flake.radius * 1.5f,
+                    flake.x, flake.y + flake.radius * 1.5f,
+                    snowCrossPaint
+                )
             }
         }
     }
