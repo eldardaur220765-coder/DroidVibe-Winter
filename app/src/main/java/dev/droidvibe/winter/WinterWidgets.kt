@@ -51,7 +51,7 @@ class WidgetActionReceiver : BroadcastReceiver() {
     }
 }
 
-private object WidgetRenderer {
+object WidgetRenderer {
     const val ACTION_TOGGLE = "dev.droidvibe.winter.widget.TOGGLE"
     const val EXTRA_KEY = "effect_key"
 

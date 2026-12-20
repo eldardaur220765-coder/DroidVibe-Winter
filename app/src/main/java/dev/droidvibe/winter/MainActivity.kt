@@ -98,6 +98,7 @@ private fun DroidVibeApp() {
     fun save(next: WinterSettings) {
         settings = next
         WinterPrefs.save(context, next)
+        WidgetRenderer.updateAll(context)
         if (!next.snowEnabled && !next.frostEnabled && !next.accumulationEnabled) {
             context.stopService(Intent(context, WinterOverlayService::class.java))
         } else if (Settings.canDrawOverlays(context)) {

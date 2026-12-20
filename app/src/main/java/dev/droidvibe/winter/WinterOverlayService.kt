@@ -201,9 +201,10 @@ private class WinterOverlayView(context: Context) : View(context) {
 
         if (now - lastSettingsRead > 700L) {
             val oldCount = (25 + settings.snowDensity * 1.65f).toInt()
+            val oldSize = settings.snowSize
             settings = WinterPrefs.load(context)
             val newCount = (25 + settings.snowDensity * 1.65f).toInt()
-            if (oldCount != newCount) resetParticles()
+            if (oldCount != newCount || oldSize != settings.snowSize) resetParticles()
             lastSettingsRead = now
         }
 
