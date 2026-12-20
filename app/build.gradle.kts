@@ -1,3 +1,4 @@
+// Final 1.0.1 build: round snowflakes and frost-fern overlay are included.
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
