@@ -82,7 +82,7 @@ class MainActivity : ComponentActivity() {
 private enum class WinterPage(val title: String) {
     HOME("Главная"),
     SNOW("Снег"),
-    FROST("Мороз"),
+    FROST("Иней"),
     ACCUMULATION("Сугробы"),
     EXTRA("Ещё")
 }
@@ -212,7 +212,7 @@ private fun HomePage(
     WinterCard {
         Text("Быстрое управление", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
         EffectToggle("Снегопад", "Снежинки поверх экрана", settings.snowEnabled, onSnow)
-        EffectToggle("Мороз", "Узоры по краям и углам", settings.frostEnabled, onFrost)
+        EffectToggle("Иней", "Ледяные веточки и лёгкая дымка по краям", settings.frostEnabled, onFrost)
         EffectToggle("Сугробы", "Накопление снега снизу", settings.accumulationEnabled, onAccumulation)
     }
 
@@ -256,11 +256,11 @@ private fun SnowPage(s: WinterSettings, save: (WinterSettings) -> Unit) {
 @Composable
 private fun FrostPage(s: WinterSettings, save: (WinterSettings) -> Unit) {
     WinterCard {
-        Text("Морозные узоры", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-        EffectToggle("Включить мороз", "Иней по краям и в углах экрана", s.frostEnabled) { save(s.copy(frostEnabled = it)) }
-        SettingSlider("Интенсивность инея", s.frostOpacity, "Лёгкий — заметный") { save(s.copy(frostOpacity = it)) }
-        SettingSlider("Толщина узоров", s.frostThickness, "Тонкие — широкие") { save(s.copy(frostThickness = it)) }
-        Text("Узоры будут рисоваться в углах и вдоль верхнего края. Отдельная настройка стиля появится в следующей итерации.", color = Muted, fontSize = 12.sp)
+        Text("Иней на стекле", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+        EffectToggle("Включить иней", "Показывать морозные кристаллы по краям экрана", s.frostEnabled) { save(s.copy(frostEnabled = it)) }
+        SettingSlider("Плотность кристаллов", s.frostOpacity, "Едва заметный — выраженный") { save(s.copy(frostOpacity = it)) }
+        SettingSlider("Размер узоров", s.frostThickness, "Мелкие — крупные") { save(s.copy(frostThickness = it)) }
+        Text("В углах появляются тонкие ветвящиеся ледяные узоры, а по краям экрана — лёгкая морозная дымка. Эффект напоминает иней на оконном стекле.", color = Muted, fontSize = 12.sp)
     }
 }
 
@@ -302,7 +302,7 @@ private fun ExtraPage(s: WinterSettings, save: (WinterSettings) -> Unit) {
     }
     WinterCard {
         Text("О приложении", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-        Text("DroidVibe Winter 1.0.0", color = IceText, fontSize = 15.sp)
+        Text("DroidVibe Winter 1.0.1", color = IceText, fontSize = 15.sp)
         Text("Зимние эффекты для Android", color = Muted, fontSize = 13.sp)
     }
 }
