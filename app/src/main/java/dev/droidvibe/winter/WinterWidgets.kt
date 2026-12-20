@@ -31,7 +31,6 @@ class WidgetActionReceiver : BroadcastReceiver() {
         val next = when (key) {
             "snow" -> current.copy(snowEnabled = !current.snowEnabled)
             "frost" -> current.copy(frostEnabled = !current.frostEnabled)
-            "accumulation" -> current.copy(accumulationEnabled = !current.accumulationEnabled)
             else -> current
         }
         WinterPrefs.save(context, next)
@@ -82,10 +81,8 @@ object WidgetRenderer {
             val views = RemoteViews(context.packageName, R.layout.widget_winter)
             views.setTextViewText(R.id.widget_snow_toggle, if (s.snowEnabled) "ON" else "OFF")
             views.setTextViewText(R.id.widget_frost_toggle, if (s.frostEnabled) "ON" else "OFF")
-            views.setTextViewText(R.id.widget_accumulation_toggle, if (s.accumulationEnabled) "ON" else "OFF")
             views.setOnClickPendingIntent(R.id.widget_snow_toggle, toggleIntent(context, "snow", 201))
             views.setOnClickPendingIntent(R.id.widget_frost_toggle, toggleIntent(context, "frost", 202))
-            views.setOnClickPendingIntent(R.id.widget_accumulation_toggle, toggleIntent(context, "accumulation", 203))
             manager.updateAppWidget(id, views)
         }
     }

@@ -1,9 +1,9 @@
 package dev.droidvibe.winter
 
 import android.app.Activity
-import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
@@ -20,12 +20,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -61,11 +61,7 @@ private val GreenDark = Color(0xFF124A42)
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent {
-            MaterialTheme {
-                DroidVibeApp()
-            }
-        }
+        setContent { MaterialTheme { DroidVibeApp() } }
     }
 
     override fun onResume() {
@@ -79,27 +75,28 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+private enum class AppSection { WINTER, MAIN }
 private enum class WinterPage(val title: String) {
-    HOME("Главная"),
-    SNOW("Снег"),
-    FROST("Иней"),
-    ACCUMULATION("Сугробы"),
-    EXTRA("Ещё")
+    HOME("Обзор"), SNOW("Снег"), FROST("Иней"), EXTRA("Ещё")
 }
 
 @Composable
 private fun DroidVibeApp() {
     val context = LocalContext.current
-    var settings by remember { mutableStateOf(WinterPrefs.load(context)) }
-    var page by remember { mutableStateOf(WinterPage.HOME) }
-    val overlayAllowed = Settings.canDrawOverlays(context)
-    val running = settings.snowEnabled || settings.frostEnabled || settings.accumulationEnabled
+    var winterSettings by remember { mutableStateOf(WinterPrefs.load(context)) }
+    var mainSettings by remember { mutableStateOf(MainPrefs.load(context)) }
+    var section by remember { mutableStateOf(AppSection.WINTER) }
+    var winterPage by remember { mutableStateOf(WinterPage.HOME) }
 
-    fun save(next: WinterSettings) {
-        settings = next
+    val overlayAllowed = Settings.canDrawOverlays(context)
+    val winterRunning = winterSettings.snowEnabled || winterSettings.frostEnabled
+    val isDefaultHome = isDroidVibeDefaultHome(context)
+
+    fun saveWinter(next: WinterSettings) {
+        winterSettings = next
         WinterPrefs.save(context, next)
         WidgetRenderer.updateAll(context)
-        if (!next.snowEnabled && !next.frostEnabled && !next.accumulationEnabled) {
+        if (!next.snowEnabled && !next.frostEnabled) {
             context.stopService(Intent(context, WinterOverlayService::class.java))
         } else if (Settings.canDrawOverlays(context)) {
             ContextCompat.startForegroundService(
@@ -109,28 +106,34 @@ private fun DroidVibeApp() {
         }
     }
 
+    fun saveMain(next: MainSettings) {
+        mainSettings = next
+        MainPrefs.save(context, next)
+    }
+
     fun startWinter() {
         if (Settings.canDrawOverlays(context)) {
-            ContextCompat.startForegroundService(
-                context,
-                Intent(context, WinterOverlayService::class.java).setAction(WinterOverlayService.ACTION_SYNC)
-            )
+            if (!winterSettings.snowEnabled && !winterSettings.frostEnabled) {
+                saveWinter(winterSettings.copy(snowEnabled = true))
+            } else {
+                ContextCompat.startForegroundService(
+                    context,
+                    Intent(context, WinterOverlayService::class.java).setAction(WinterOverlayService.ACTION_SYNC)
+                )
+            }
         } else {
             val activity = context as? Activity
             activity?.startActivity(
                 Intent(
                     Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                    Uri.parse("package:${context.packageName}")
+                    Uri.parse("package:" + context.packageName)
                 )
             )
         }
     }
 
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Night)
-            .padding(horizontal = 18.dp)
+        modifier = Modifier.fillMaxSize().background(Night).padding(horizontal = 18.dp)
     ) {
         Spacer(Modifier.height(18.dp))
         Row(
@@ -140,46 +143,78 @@ private fun DroidVibeApp() {
         ) {
             Column {
                 Text("DroidVibe", color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.Bold)
-                Text("WINTER", color = Ice, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
+                Text("CUSTOMIZER", color = Ice, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
             }
-            StatusPill(active = running, label = if (running) "ON" else "OFF")
+            StatusPill(active = winterRunning, label = if (winterRunning) "WINTER ON" else "WINTER OFF")
         }
+
         Spacer(Modifier.height(18.dp))
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            WinterPage.values().forEach { item ->
-                PageChip(item.title, selected = page == item) { page = item }
-            }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            PageChip("Зима", section == AppSection.WINTER, Modifier.weight(1f)) { section = AppSection.WINTER }
+            PageChip("Основное", section == AppSection.MAIN, Modifier.weight(1f)) { section = AppSection.MAIN }
         }
         Spacer(Modifier.height(16.dp))
 
         Column(
-            modifier = Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState()),
+            modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            when (page) {
-                WinterPage.HOME -> HomePage(
-                    settings = settings,
-                    overlayAllowed = overlayAllowed,
-                    onStart = ::startWinter,
-                    onSnow = { save(settings.copy(snowEnabled = it)) },
-                    onFrost = { save(settings.copy(frostEnabled = it)) },
-                    onAccumulation = { save(settings.copy(accumulationEnabled = it)) }
+            when (section) {
+                AppSection.WINTER -> {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        WinterPage.values().forEach { item ->
+                            PageChip(item.title, winterPage == item) { winterPage = item }
+                        }
+                    }
+                    when (winterPage) {
+                        WinterPage.HOME -> HomePage(
+                            settings = winterSettings,
+                            overlayAllowed = overlayAllowed,
+                            onStart = ::startWinter,
+                            onSnow = { saveWinter(winterSettings.copy(snowEnabled = it)) },
+                            onFrost = { saveWinter(winterSettings.copy(frostEnabled = it)) }
+                        )
+                        WinterPage.SNOW -> SnowPage(winterSettings) { saveWinter(it) }
+                        WinterPage.FROST -> FrostPage(winterSettings) { saveWinter(it) }
+                        WinterPage.EXTRA -> ExtraPage(winterSettings) { saveWinter(it) }
+                    }
+                }
+                AppSection.MAIN -> MainCustomizationPage(
+                    settings = mainSettings,
+                    isDefaultHome = isDefaultHome,
+                    onSettingsChange = ::saveMain,
+                    onOpenLauncher = {
+                        context.startActivity(Intent(context, LauncherActivity::class.java))
+                    },
+                    onChooseDefault = {
+                        val action = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                            Settings.ACTION_HOME_SETTINGS
+                        } else {
+                            Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS
+                        }
+                        try {
+                            context.startActivity(Intent(action))
+                        } catch (_: Exception) {
+                            context.startActivity(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
+                        }
+                    }
                 )
-                WinterPage.SNOW -> SnowPage(settings) { save(it) }
-                WinterPage.FROST -> FrostPage(settings) { save(it) }
-                WinterPage.ACCUMULATION -> AccumulationPage(settings) { save(it) }
-                WinterPage.EXTRA -> ExtraPage(settings) { save(it) }
             }
             Spacer(Modifier.height(22.dp))
         }
     }
+}
+
+private fun isDroidVibeDefaultHome(context: android.content.Context): Boolean {
+    val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+    val resolved = context.packageManager.resolveActivity(
+        intent,
+        android.content.pm.PackageManager.MATCH_DEFAULT_ONLY
+    )
+    return resolved?.activityInfo?.packageName == context.packageName
 }
 
 @Composable
@@ -188,8 +223,7 @@ private fun HomePage(
     overlayAllowed: Boolean,
     onStart: () -> Unit,
     onSnow: (Boolean) -> Unit,
-    onFrost: (Boolean) -> Unit,
-    onAccumulation: (Boolean) -> Unit
+    onFrost: (Boolean) -> Unit
 ) {
     WinterCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -198,28 +232,32 @@ private fun HomePage(
             Column(Modifier.weight(1f)) {
                 Text("Зимняя атмосфера", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
                 Text(
-                    if (settings.snowEnabled) "Снегопад активен" else "Снегопад выключен",
-                    color = Muted, fontSize = 15.sp
+                    if (settings.snowEnabled || settings.frostEnabled) "Зимние эффекты настроены"
+                    else "Все зимние эффекты выключены",
+                    color = Muted, fontSize = 14.sp
                 )
             }
-            StatusPill(settings.snowEnabled, if (settings.snowEnabled) "ON" else "OFF")
+            StatusPill(
+                settings.snowEnabled || settings.frostEnabled,
+                if (settings.snowEnabled || settings.frostEnabled) "ON" else "OFF"
+            )
         }
-        Spacer(Modifier.height(20.dp))
-        Text("❄  ${settings.snowDensity.toInt()}%", color = IceText, fontSize = 34.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(12.dp))
+        Text("❄  " + settings.snowDensity.toInt() + "%", color = IceText, fontSize = 34.sp, fontWeight = FontWeight.Bold)
         Text("Плотность снегопада", color = Muted, fontSize = 13.sp)
     }
 
     WinterCard {
         Text("Быстрое управление", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-        EffectToggle("Снегопад", "Снежинки поверх экрана", settings.snowEnabled, onSnow)
-        EffectToggle("Иней", "Ледяные веточки и лёгкая дымка по краям", settings.frostEnabled, onFrost)
-        EffectToggle("Сугробы", "Накопление снега снизу", settings.accumulationEnabled, onAccumulation)
+        EffectToggle("Снегопад", "Круглые снежинки поверх экрана", settings.snowEnabled, onSnow)
+        EffectToggle("Иней", "Ледяные веточки и морозная дымка по краям", settings.frostEnabled, onFrost)
     }
 
     WinterCard {
         Text("Состояние", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
         Text(
-            if (overlayAllowed) "Разрешение наложения выдано" else "Нужно разрешить показ поверх других приложений",
+            if (overlayAllowed) "Разрешение наложения выдано"
+            else "Нужно разрешить показ поверх других приложений",
             color = if (overlayAllowed) IceText else Muted, fontSize = 14.sp
         )
         Button(
@@ -229,12 +267,13 @@ private fun HomePage(
             colors = ButtonDefaults.buttonColors(containerColor = Ice, contentColor = Color(0xFF10253C))
         ) {
             Text(
-                if (overlayAllowed) "Включить зимнюю атмосферу" else "Разрешить отображение поверх экрана",
+                if (overlayAllowed) "Включить зимние эффекты"
+                else "Разрешить отображение поверх экрана",
                 fontWeight = FontWeight.Bold
             )
         }
         Text(
-            "Снег отображается поверх рабочего стола и совместимых приложений. Защищённые системные окна могут скрывать overlay.",
+            "Снег и иней отображаются поверх рабочего стола и совместимых приложений. Защищённые системные окна могут скрывать overlay.",
             color = Muted, fontSize = 12.sp
         )
     }
@@ -244,7 +283,9 @@ private fun HomePage(
 private fun SnowPage(s: WinterSettings, save: (WinterSettings) -> Unit) {
     WinterCard {
         Text("Снегопад", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-        EffectToggle("Включить снег", "Показывать снежинки поверх экрана", s.snowEnabled) { save(s.copy(snowEnabled = it)) }
+        EffectToggle("Включить снег", "Показывать круглые снежинки поверх экрана", s.snowEnabled) {
+            save(s.copy(snowEnabled = it))
+        }
         SettingSlider("Размер снежинок", s.snowSize, "Мелкие — крупные") { save(s.copy(snowSize = it)) }
         SettingSlider("Количество снежинок", s.snowDensity, "Плотность снегопада") { save(s.copy(snowDensity = it)) }
         SettingSlider("Скорость падения", s.snowSpeed, "Медленно — быстро") { save(s.copy(snowSpeed = it)) }
@@ -257,29 +298,19 @@ private fun SnowPage(s: WinterSettings, save: (WinterSettings) -> Unit) {
 private fun FrostPage(s: WinterSettings, save: (WinterSettings) -> Unit) {
     WinterCard {
         Text("Иней на стекле", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-        EffectToggle("Включить иней", "Показывать морозные кристаллы по краям экрана", s.frostEnabled) { save(s.copy(frostEnabled = it)) }
-        SettingSlider("Плотность кристаллов", s.frostOpacity, "Едва заметный — выраженный") { save(s.copy(frostOpacity = it)) }
-        SettingSlider("Размер узоров", s.frostThickness, "Мелкие — крупные") { save(s.copy(frostThickness = it)) }
-        Text("В углах появляются тонкие ветвящиеся ледяные узоры, а по краям экрана — лёгкая морозная дымка. Эффект напоминает иней на оконном стекле.", color = Muted, fontSize = 12.sp)
-    }
-}
-
-@Composable
-private fun AccumulationPage(s: WinterSettings, save: (WinterSettings) -> Unit) {
-    WinterCard {
-        Text("Накопление снега", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-        EffectToggle("Включить сугробы", "Снег постепенно скапливается внизу", s.accumulationEnabled) {
-            save(s.copy(accumulationEnabled = it))
+        EffectToggle("Включить иней", "Показывать морозные кристаллы по краям экрана", s.frostEnabled) {
+            save(s.copy(frostEnabled = it))
         }
-        SettingSlider("Скорость накопления", s.accumulationSpeed, "Медленно — быстро") {
-            save(s.copy(accumulationSpeed = it))
+        SettingSlider("Плотность кристаллов", s.frostOpacity, "Едва заметный — выраженный") {
+            save(s.copy(frostOpacity = it))
         }
-        SettingSlider("Максимальная высота", s.maxSnowDepth, "Низкий — высокий сугроб") {
-            save(s.copy(maxSnowDepth = it))
+        SettingSlider("Размер узоров", s.frostThickness, "Мелкие — крупные") {
+            save(s.copy(frostThickness = it))
         }
-        EffectToggle("Автоматическая уборка", "Периодически уменьшать сугроб", s.autoClear) {
-            save(s.copy(autoClear = it))
-        }
+        Text(
+            "В углах появляются тонкие ветвящиеся ледяные узоры, а по краям экрана — лёгкая морозная дымка.",
+            color = Muted, fontSize = 12.sp
+        )
     }
 }
 
@@ -296,14 +327,95 @@ private fun ExtraPage(s: WinterSettings, save: (WinterSettings) -> Unit) {
         Text("Частота кадров", color = IceText, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(30, 45, 60).forEach { fps ->
-                PageChip("$fps FPS", selected = s.fps == fps) { save(s.copy(fps = fps)) }
+                PageChip(fps.toString() + " FPS", s.fps == fps) { save(s.copy(fps = fps)) }
             }
         }
     }
     WinterCard {
         Text("О приложении", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-        Text("DroidVibe Winter 1.0.1", color = IceText, fontSize = 15.sp)
-        Text("Зимние эффекты для Android", color = Muted, fontSize = 13.sp)
+        Text("DroidVibe Customizer 1.0.2", color = IceText, fontSize = 15.sp)
+        Text("Кастомизация Android и зимние эффекты", color = Muted, fontSize = 13.sp)
+    }
+}
+
+@Composable
+private fun MainCustomizationPage(
+    settings: MainSettings,
+    isDefaultHome: Boolean,
+    onSettingsChange: (MainSettings) -> Unit,
+    onOpenLauncher: () -> Unit,
+    onChooseDefault: () -> Unit
+) {
+    WinterCard {
+        Text("Основное", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Text(
+            "Настройте собственный рабочий стол Android: расположение приложений, внешний вид значков и фон.",
+            color = Muted, fontSize = 13.sp
+        )
+        StatusPill(isDefaultHome, if (isDefaultHome) "ГЛАВНЫЙ ЭКРАН" else "ПРЕДПРОСМОТР")
+        Button(
+            onClick = onOpenLauncher,
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(18.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Ice, contentColor = Color(0xFF10253C))
+        ) {
+            Text("Открыть рабочий стол", fontWeight = FontWeight.Bold)
+        }
+        Button(
+            onClick = onChooseDefault,
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(18.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF29435F), contentColor = IceText)
+        ) {
+            Text("Выбрать DroidVibe главным экраном", fontWeight = FontWeight.SemiBold)
+        }
+        Text(
+            if (isDefaultHome) "DroidVibe уже выбран как приложение главного экрана."
+            else "Чтобы изменения применялись к домашнему экрану, выберите DroidVibe в системном списке приложений главного экрана.",
+            color = Muted, fontSize = 12.sp
+        )
+    }
+
+    WinterCard {
+        Text("Сетка приложений", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        Text("Количество столбцов", color = IceText, fontSize = 14.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            (3..6).forEach { count ->
+                PageChip(count.toString(), settings.gridColumns == count, Modifier.weight(1f)) {
+                    onSettingsChange(settings.copy(gridColumns = count))
+                }
+            }
+        }
+        MainValueSlider(
+            title = "Размер значков",
+            value = settings.iconSize,
+            valueLabel = settings.iconSize.toInt().toString() + " dp",
+            range = 40f..88f
+        ) {
+            onSettingsChange(settings.copy(iconSize = it))
+        }
+        SettingSlider("Прозрачность значков", settings.iconOpacity, "Прозрачные — непрозрачные") {
+            onSettingsChange(settings.copy(iconOpacity = it.coerceIn(30f, 100f)))
+        }
+        EffectToggle("Подписи приложений", "Показывать названия под значками", settings.showLabels) {
+            onSettingsChange(settings.copy(showLabels = it))
+        }
+    }
+
+    WinterCard {
+        Text("Оформление рабочего стола", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        Text("Цвет фона", color = IceText, fontSize = 14.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("Ночной", "Графит", "Синий").forEachIndexed { index, label ->
+                PageChip(label, settings.backgroundStyle == index, Modifier.weight(1f)) {
+                    onSettingsChange(settings.copy(backgroundStyle = index))
+                }
+            }
+        }
+        Text(
+            "Эти параметры относятся к рабочему столу DroidVibe. Системный экран блокировки и интерфейс MIUI остаются под управлением Android.",
+            color = Muted, fontSize = 12.sp
+        )
     }
 }
 
@@ -323,11 +435,13 @@ private fun WinterCard(content: @Composable ColumnScope.() -> Unit) {
 }
 
 @Composable
-private fun EffectToggle(title: String, subtitle: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
+private fun EffectToggle(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(title, color = IceText, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             Text(subtitle, color = Muted, fontSize = 12.sp)
@@ -350,50 +464,71 @@ private fun SettingSlider(title: String, value: Float, hint: String, onValueChan
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(title, color = IceText, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            Text("${value.toInt()}%", color = Ice, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            Text(value.toInt().toString() + "%", color = Ice, fontSize = 14.sp, fontWeight = FontWeight.Bold)
         }
         Slider(
-            value = value,
+            value = value.coerceIn(0f, 100f),
             onValueChange = onValueChange,
             valueRange = 0f..100f,
-            colors = SliderDefaults.colors(
-                thumbColor = Ice,
-                activeTrackColor = Ice,
-                inactiveTrackColor = Color(0xFF38516B)
-            )
+            colors = SliderDefaults.colors(thumbColor = Ice, activeTrackColor = Ice, inactiveTrackColor = Color(0xFF38516B))
         )
         Text(hint, color = Muted, fontSize = 11.sp)
     }
 }
 
 @Composable
-private fun PageChip(title: String, selected: Boolean, onClick: () -> Unit) {
+private fun MainValueSlider(
+    title: String,
+    value: Float,
+    valueLabel: String,
+    range: ClosedFloatingPointRange<Float>,
+    onValueChange: (Float) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(title, color = IceText, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            Text(valueLabel, color = Ice, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        }
+        Slider(
+            value = value.coerceIn(range.start, range.endInclusive),
+            onValueChange = onValueChange,
+            valueRange = range,
+            colors = SliderDefaults.colors(thumbColor = Ice, activeTrackColor = Ice, inactiveTrackColor = Color(0xFF38516B))
+        )
+    }
+}
+
+@Composable
+private fun PageChip(
+    title: String,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
     Card(
-        modifier = Modifier,
+        modifier = modifier,
         onClick = onClick,
         shape = RoundedCornerShape(30.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = if (selected) Ice else CardBlue
-        )
+        colors = CardDefaults.cardColors(containerColor = if (selected) Ice else CardBlue)
     ) {
-        Text(
-            title,
-            modifier = Modifier.padding(horizontal = 15.dp, vertical = 10.dp),
-            color = if (selected) Color(0xFF10253C) else IceText,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Bold
-        )
+        Box(modifier = Modifier.padding(horizontal = 15.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
+            Text(
+                title,
+                color = if (selected) Color(0xFF10253C) else IceText,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
     }
 }
 
 @Composable
 private fun StatusPill(active: Boolean, label: String) {
     Box(
-        modifier = Modifier
-            .background(if (active) GreenDark else Color(0xFF394657), CircleShape)
-            .padding(horizontal = 17.dp, vertical = 8.dp),
+        modifier = Modifier.background(if (active) GreenDark else Color(0xFF394657), CircleShape)
+            .padding(horizontal = 13.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(label, color = if (active) Green else Muted, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        Text(label, color = if (active) Green else Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
     }
 }

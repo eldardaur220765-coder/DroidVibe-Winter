@@ -24,7 +24,6 @@ import android.view.View
 import android.view.WindowManager
 import androidx.core.app.NotificationCompat
 import kotlin.math.PI
-import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
 import kotlin.random.Random
@@ -99,7 +98,7 @@ class WinterOverlayService : Service() {
         )
         val notification: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_menu_compass)
-            .setContentTitle("DroidVibe Winter")
+            .setContentTitle("DroidVibe Customizer")
             .setContentText("Зимние эффекты активны")
             .setContentIntent(openApp)
             .setOngoing(true)
@@ -167,14 +166,10 @@ private class WinterOverlayView(context: Context) : View(context) {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
     }
-    private val snowBankPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.FILL
-    }
     private val particles = mutableListOf<SnowParticle>()
     private var settings = WinterPrefs.load(context)
     private var lastFrame = SystemClock.elapsedRealtime()
     private var lastSettingsRead = 0L
-    private var snowDepth = 0f
 
     init {
         setLayerType(View.LAYER_TYPE_HARDWARE, null)
@@ -225,7 +220,6 @@ private class WinterOverlayView(context: Context) : View(context) {
 
         if (settings.snowEnabled) drawSnow(canvas, dt)
         if (settings.frostEnabled) drawFrost(canvas)
-        if (settings.accumulationEnabled) drawSnowBank(canvas, dt)
 
         val targetFps = if (settings.batterySaver) min(settings.fps, 30) else settings.fps
         postInvalidateDelayed((1000f / targetFps.coerceIn(15, 60)).toLong().coerceAtLeast(16L))
@@ -247,9 +241,6 @@ private class WinterOverlayView(context: Context) : View(context) {
             if (flake.y > height + 8f) {
                 flake.y = -8f
                 flake.x = Random.nextFloat() * width
-                if (settings.accumulationEnabled) {
-                    snowDepth = min(height * settings.maxSnowDepth / 100f, snowDepth + flake.radius * 0.012f)
-                }
             }
             if (flake.x < -12f) flake.x = width + 8f
             if (flake.x > width + 12f) flake.x = -8f
@@ -406,32 +397,5 @@ private class WinterOverlayView(context: Context) : View(context) {
         }
     }
 
-    private fun drawSnowBank(canvas: Canvas, dt: Float) {
-        val cap = height * settings.maxSnowDepth / 100f
-        if (snowDepth < cap) {
-            snowDepth = min(cap, snowDepth + height * (settings.accumulationSpeed / 100f) * 0.00022f * dt)
-        }
-        if (settings.autoClear && snowDepth > height * 0.08f) {
-            snowDepth = max(0f, snowDepth - height * 0.00035f * dt)
-        }
-        if (snowDepth <= 1f) return
 
-        val base = height.toFloat()
-        val path = Path().apply {
-            moveTo(0f, base)
-            lineTo(0f, base - snowDepth * 0.72f)
-            cubicTo(width * 0.18f, base - snowDepth * 1.15f, width * 0.28f, base - snowDepth * 0.55f, width * 0.48f, base - snowDepth * 0.82f)
-            cubicTo(width * 0.68f, base - snowDepth * 1.18f, width * 0.82f, base - snowDepth * 0.56f, width.toFloat(), base - snowDepth * 0.9f)
-            lineTo(width.toFloat(), base)
-            close()
-        }
-        snowBankPaint.shader = LinearGradient(
-            0f, base - snowDepth, 0f, base,
-            Color.argb(230, 239, 249, 255),
-            Color.argb(150, 151, 198, 229),
-            Shader.TileMode.CLAMP
-        )
-        canvas.drawPath(path, snowBankPaint)
-        snowBankPaint.shader = null
-    }
 }

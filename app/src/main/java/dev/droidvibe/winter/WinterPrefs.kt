@@ -5,7 +5,7 @@ import android.content.Context
 data class WinterSettings(
     val snowEnabled: Boolean = true,
     val frostEnabled: Boolean = true,
-    val accumulationEnabled: Boolean = true,
+    val accumulationEnabled: Boolean = false,
     val snowSize: Float = 48f,
     val snowDensity: Float = 65f,
     val snowSpeed: Float = 48f,
@@ -29,7 +29,7 @@ object WinterPrefs {
         return WinterSettings(
             snowEnabled = p.getBoolean("snowEnabled", true),
             frostEnabled = p.getBoolean("frostEnabled", true),
-            accumulationEnabled = p.getBoolean("accumulationEnabled", true),
+            accumulationEnabled = p.getBoolean("accumulationEnabled", false),
             snowSize = p.getFloat("snowSize", 48f),
             snowDensity = p.getFloat("snowDensity", 65f),
             snowSpeed = p.getFloat("snowSpeed", 48f),
@@ -69,6 +69,6 @@ object WinterPrefs {
 
     fun hasAnyEffect(context: Context): Boolean {
         val s = load(context)
-        return s.snowEnabled || s.frostEnabled || s.accumulationEnabled
+        return s.snowEnabled || s.frostEnabled
     }
 }
