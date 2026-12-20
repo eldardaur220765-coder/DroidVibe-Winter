@@ -64,7 +64,8 @@ class WinterOverlayService : Service() {
         }
 
         if (overlayView == null) {
-            overlayView = WinterOverlayView(this)
+            val newOverlay = WinterOverlayView(this)
+            overlayView = newOverlay
             val params = WindowManager.LayoutParams(
                 WindowManager.LayoutParams.MATCH_PARENT,
                 WindowManager.LayoutParams.MATCH_PARENT,
@@ -79,7 +80,7 @@ class WinterOverlayService : Service() {
                 alpha = 1f
             }
             try {
-                windowManager.addView(overlayView, params)
+                windowManager.addView(newOverlay, params)
             } catch (_: Exception) {
                 overlayView = null
                 stopSelf()
