@@ -77,7 +77,8 @@ class WinterOverlayService : Service() {
                 PixelFormat.TRANSLUCENT
             ).apply {
                 gravity = Gravity.TOP or Gravity.START
-                alpha = 1f
+                // Keep below Android's default obscuring-opacity threshold so underlying apps remain touchable.
+                alpha = 0.75f
             }
             try {
                 windowManager.addView(newOverlay, params)
@@ -182,11 +183,12 @@ private class WinterOverlayView(context: Context) : View(context) {
         particles.clear()
         if (width <= 0 || height <= 0) return
         val count = (25 + settings.snowDensity * 1.65f).toInt().coerceIn(20, 200)
+        val densityScale = resources.displayMetrics.density
         repeat(count) {
             particles += SnowParticle(
                 x = Random.nextFloat() * width,
                 y = Random.nextFloat() * height,
-                radius = 1.0f + Random.nextFloat() * (1.2f + settings.snowSize / 16f),
+                radius = (1.0f + Random.nextFloat() * (1.2f + settings.snowSize / 16f)) * densityScale,
                 speed = 25f + Random.nextFloat() * 65f,
                 drift = Random.nextFloat() * 1.6f + 0.2f,
                 phase = Random.nextFloat() * (PI.toFloat() * 2f)
@@ -248,7 +250,7 @@ private class WinterOverlayView(context: Context) : View(context) {
 
     private fun drawFrost(canvas: Canvas) {
         val alpha = (settings.frostOpacity * 1.9f).toInt().coerceIn(0, 190)
-        val thickness = 1.2f + settings.frostThickness / 14f
+        val thickness = (1.2f + settings.frostThickness / 14f) * resources.displayMetrics.density
         frostPaint.color = Color.argb(alpha, 174, 224, 255)
         frostPaint.strokeWidth = thickness
         val edge = height * (0.025f + settings.frostThickness / 900f)
