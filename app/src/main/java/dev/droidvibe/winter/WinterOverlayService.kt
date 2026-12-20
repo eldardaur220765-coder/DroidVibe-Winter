@@ -159,10 +159,8 @@ private class WinterOverlayView(context: Context) : View(context) {
         style = Paint.Style.FILL
         isDither = true
     }
-    private val snowCrossPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.rgb(232, 246, 255)
-        style = Paint.Style.STROKE
-        strokeCap = Paint.Cap.ROUND
+    private val frostGlowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
         isDither = true
     }
     private val frostPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -240,11 +238,6 @@ private class WinterOverlayView(context: Context) : View(context) {
         snowPaint.color = Color.WHITE
         snowPaint.alpha = alpha
 
-        snowCrossPaint.shader = null
-        snowCrossPaint.colorFilter = null
-        snowCrossPaint.color = Color.rgb(232, 246, 255)
-        snowCrossPaint.alpha = alpha
-
         val wind = (settings.wind - 50f) / 50f * 95f
         val speedFactor = 0.45f + settings.snowSpeed / 65f
 
@@ -260,63 +253,157 @@ private class WinterOverlayView(context: Context) : View(context) {
             }
             if (flake.x < -12f) flake.x = width + 8f
             if (flake.x > width + 12f) flake.x = -8f
+            // Simple, fully round snowflakes without crosses or star-shaped details.
             canvas.drawCircle(flake.x, flake.y, flake.radius, snowPaint)
-            if (flake.radius > 2.5f) {
-                snowCrossPaint.strokeWidth = 0.8f
-                canvas.drawLine(
-                    flake.x - flake.radius * 1.5f, flake.y,
-                    flake.x + flake.radius * 1.5f, flake.y,
-                    snowCrossPaint
-                )
-                canvas.drawLine(
-                    flake.x, flake.y - flake.radius * 1.5f,
-                    flake.x, flake.y + flake.radius * 1.5f,
-                    snowCrossPaint
-                )
-            }
         }
     }
 
     private fun drawFrost(canvas: Canvas) {
-        val alpha = (settings.frostOpacity * 1.9f).toInt().coerceIn(0, 190)
-        val thickness = (1.2f + settings.frostThickness / 14f) * resources.displayMetrics.density
-        frostPaint.color = Color.argb(alpha, 174, 224, 255)
-        frostPaint.strokeWidth = thickness
-        val edge = height * (0.025f + settings.frostThickness / 900f)
+        val alpha = (settings.frostOpacity * 2.05f).toInt().coerceIn(0, 195)
+        val density = resources.displayMetrics.density
+        val edge = height * (0.012f + settings.frostThickness / 2800f)
 
-        frostPaint.shader = LinearGradient(
-            0f, 0f, 0f, edge * 2.5f,
-            Color.argb(alpha, 205, 239, 255),
+        // A soft icy haze along all four edges makes the effect read as frost on glass.
+        val hazeAlpha = (alpha * 0.34f).toInt()
+        frostGlowPaint.shader = LinearGradient(
+            0f, 0f, 0f, edge,
+            Color.argb(hazeAlpha, 199, 232, 255),
             Color.TRANSPARENT,
             Shader.TileMode.CLAMP
         )
-        canvas.drawRect(0f, 0f, width.toFloat(), edge * 2.5f, frostPaint)
-        frostPaint.shader = null
+        canvas.drawRect(0f, 0f, width.toFloat(), edge, frostGlowPaint)
 
-        drawFrostCorner(canvas, 0f, 0f, 1f, 1f, edge)
-        drawFrostCorner(canvas, width.toFloat(), 0f, -1f, 1f, edge)
-        drawFrostCorner(canvas, 0f, height.toFloat(), 1f, -1f, edge)
-        drawFrostCorner(canvas, width.toFloat(), height.toFloat(), -1f, -1f, edge)
+        frostGlowPaint.shader = LinearGradient(
+            0f, height.toFloat() - edge, 0f, height.toFloat(),
+            Color.TRANSPARENT,
+            Color.argb(hazeAlpha, 199, 232, 255),
+            Shader.TileMode.CLAMP
+        )
+        canvas.drawRect(0f, height - edge, width.toFloat(), height.toFloat(), frostGlowPaint)
+
+        frostGlowPaint.shader = LinearGradient(
+            0f, 0f, edge, 0f,
+            Color.argb((hazeAlpha * 0.8f).toInt(), 199, 232, 255),
+            Color.TRANSPARENT,
+            Shader.TileMode.CLAMP
+        )
+        canvas.drawRect(0f, 0f, edge, height.toFloat(), frostGlowPaint)
+
+        frostGlowPaint.shader = LinearGradient(
+            width.toFloat() - edge, 0f, width.toFloat(), 0f,
+            Color.TRANSPARENT,
+            Color.argb((hazeAlpha * 0.8f).toInt(), 199, 232, 255),
+            Shader.TileMode.CLAMP
+        )
+        canvas.drawRect(width - edge, 0f, width.toFloat(), height.toFloat(), frostGlowPaint)
+        frostGlowPaint.shader = null
+
+        frostPaint.shader = null
+        frostPaint.colorFilter = null
+        frostPaint.color = Color.argb(alpha, 202, 235, 255)
+        frostPaint.strokeWidth = (0.65f + settings.frostThickness / 52f) * density
+        frostPaint.strokeCap = Paint.Cap.ROUND
+
+        val reach = min(width * 0.29f, height * 0.12f) *
+            (0.60f + settings.frostThickness / 250f)
+
+        // Branching ice-fern patterns, rather than the old crossed diagonal bars.
+        drawFrostCorner(canvas, 0f, 0f, 1f, 1f, reach)
+        drawFrostCorner(canvas, width.toFloat(), 0f, -1f, 1f, reach)
+        drawFrostCorner(canvas, 0f, height.toFloat(), 1f, -1f, reach)
+        drawFrostCorner(canvas, width.toFloat(), height.toFloat(), -1f, -1f, reach)
     }
 
-    private fun drawFrostCorner(canvas: Canvas, x: Float, y: Float, dx: Float, dy: Float, length: Float) {
-        val branch = Path().apply {
-            moveTo(x, y)
-            lineTo(x + dx * length * 0.72f, y + dy * length * 0.55f)
-            lineTo(x + dx * length * 1.35f, y + dy * length * 0.92f)
+    private fun drawFrostCorner(
+        canvas: Canvas,
+        x: Float,
+        y: Float,
+        dx: Float,
+        dy: Float,
+        length: Float
+    ) {
+        // Two delicate frost ferns grow inward from the adjoining screen edges.
+        drawFrostFern(
+            canvas,
+            x,
+            y + dy * length * 0.06f,
+            dx,
+            0f,
+            0f,
+            dy,
+            length * 0.94f
+        )
+        drawFrostFern(
+            canvas,
+            x + dx * length * 0.06f,
+            y,
+            0f,
+            dy,
+            dx,
+            0f,
+            length * 0.94f
+        )
+
+        val crystalSize = length * 0.10f
+        canvas.drawLine(
+            x + dx * crystalSize * 0.35f,
+            y + dy * crystalSize * 0.35f,
+            x + dx * crystalSize,
+            y + dy * crystalSize,
+            frostPaint
+        )
+    }
+
+    private fun drawFrostFern(
+        canvas: Canvas,
+        startX: Float,
+        startY: Float,
+        dirX: Float,
+        dirY: Float,
+        inwardX: Float,
+        inwardY: Float,
+        length: Float
+    ) {
+        val stem = Path().apply {
+            moveTo(startX, startY)
+            cubicTo(
+                startX + dirX * length * 0.30f + inwardX * length * 0.025f,
+                startY + dirY * length * 0.30f + inwardY * length * 0.025f,
+                startX + dirX * length * 0.68f - inwardX * length * 0.015f,
+                startY + dirY * length * 0.68f - inwardY * length * 0.015f,
+                startX + dirX * length,
+                startY + dirY * length
+            )
         }
-        canvas.drawPath(branch, frostPaint)
-        for (i in 1..5) {
-            val t = i / 6f
-            val px = x + dx * length * 0.72f * t
-            val py = y + dy * length * 0.55f * t
-            val arm = length * (0.16f - t * 0.08f)
-            canvas.drawLine(px, py, px + dx * arm, py - dy * arm, frostPaint)
-            canvas.drawLine(px, py, px - dx * arm, py + dy * arm, frostPaint)
+        canvas.drawPath(stem, frostPaint)
+
+        for (i in 1..7) {
+            val t = i / 8f
+            val baseX = startX + dirX * length * t
+            val baseY = startY + dirY * length * t
+            val branchLength = length * (0.23f - t * 0.075f)
+            val tipX = baseX + dirX * branchLength * 0.42f + inwardX * branchLength
+            val tipY = baseY + dirY * branchLength * 0.42f + inwardY * branchLength
+
+            canvas.drawLine(baseX, baseY, tipX, tipY, frostPaint)
+
+            // Small split tips give each branch the recognizable shape of an ice fern.
+            val fork = branchLength * 0.27f
+            canvas.drawLine(
+                tipX,
+                tipY,
+                tipX + dirX * fork,
+                tipY + inwardY * fork,
+                frostPaint
+            )
+            canvas.drawLine(
+                tipX,
+                tipY,
+                tipX - dirX * fork * 0.72f,
+                tipY + inwardY * fork * 0.82f,
+                frostPaint
+            )
         }
-        val crystal = length * 0.18f
-        canvas.drawLine(x + dx * length * 0.18f, y, x + dx * length * 0.18f, y + dy * crystal, frostPaint)
-        canvas.drawLine(x, y + dy * length * 0.18f, x + dx * crystal, y + dy * length * 0.18f, frostPaint)
     }
 
     private fun drawSnowBank(canvas: Canvas, dt: Float) {
